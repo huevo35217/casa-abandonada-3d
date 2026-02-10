@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Casa Abandonada</title>
+<style>
+  body { margin: 0; overflow: hidden; background: #000; }
+  canvas { display: block; }
+  #hud {
+    position: absolute; top: 10px; left: 10px;
+    color: white; font-family: sans-serif;
+    font-size: 20px; z-index: 10;
+  }
+</style>
+</head>
+<body>
+<div id="hud">Suministros: 0 | Vida: 100</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.158.0/examples/js/controls/PointerLockControls.js"></script>
+<script>
+
+let scene, camera, renderer, controls;
+let player, speed = 0.1;
+let supplies = [], enemies = [];
+let collected = 0, health = 100;
+
+init();
+animate();
+
+function init() {
+    // Escena
+    scene = new THREE.Scene();
+    scene.fog = new THREE.Fog(0x000000, 5, 50);
+
+    // Cámara
+    camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 100);
+    camera.position.set(0, 1.6, 5);
+
+    // Renderizador
+    renderer = new THREE.WebGLRenderer({antialias:true});
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    // Controles
+    controls = new THREE.PointerLockControls(camera, document.body);
+    document.body.addEventListener('click', () => controls.lock());
+
+    // Luz
+    const ambient = new THREE.AmbientLight(0x404040);
+    scene.add(ambient);
+    const point = new THREE.PointLight(0xffaa88, 1, 50);
+    point.position.set(0, 5, 0);
+    scene.add(point);
+
+    // Suelo
+    const floorGeo = new THREE.BoxGeometry(20, 0.1, 20);
+    const floorMat = new THREE.MeshStandardMaterial({color:0x333333});
+    const floor = new THREE.Mesh(floorGeo, floorMat);
+    scene.add(floor);
+
+    // Paredes
+    const wallMat = new THREE.MeshStandardMaterial({color:0x222222});
+    const wall1 = new THREE.Mesh(new THREE.BoxGeometry(20,5,0.5), wallMat);
+    wall1.position.set(0,2.5,-10);
+    scene.add(wall1);
+    const wall2 = wall1.clone();
+    wall2.position.set(0,2.5,10);
+    scene.add(wall2);
+    const wall3 = new THREE.Mesh(new THREE.BoxGeometry(0.5,5,20), wallMat);
+    wall3.position.set(-10,2.5,0);
+    scene.add(wall3);
+    const wall4 = wall3.clone();
+    wall4.position.set(10,2.5,0);
+    scene.add(wall4);
+
+    // Jugador (representado como cubo simple)
+    const playerGeo = new THREE.BoxGeometry(0.5,1.8,0.5);
+    const playerMat = new THREE.MeshBasicMaterial({color:0x00ff00, wireframe:true});
+    player = new THREE.Mesh(playerGeo, playerMat);
+    player.position.set(0,0.9,0);
+    scene.add(player);
+
+    // Suministros
+    for(let i=0;i<5;i++){
+        const supGeo = new THREE.BoxGeometry(0.3,0.3,0.3);
+        const supMat = new THREE.MeshStandardMaterial({color:0xffff00});
+        const sup = new THREE.Mesh(supGeo, supMat);
+        sup.position.set(Math.random()*16-8,0.15,Math.random()*16-8);
+        scene.add(sup);
+        supplies.push(sup);
+    }
+
+    // Enemigos
+    for(let i=0;i<2;i++){
+        const eneGeo = new THREE.BoxGeometry(0.5,1.8,0.5);
+        const eneMat = new THREE.MeshStandardMaterial({color:0xff0000});
+        const ene = new THREE.Mesh(eneGeo, eneMat);
+        ene.position.set(Math.random()*16-8,0.9,Math.random()*16-8);
+        scene.add(ene);
+        enemies.push(ene);
+    }
+
+    // Eventos de teclado
+    document.addEventListener('keydown', onKeyDown);
+}
+
+const keys = {};
+function onKeyDown(e){
+    keys[e.code] = true;
+}
+document.addEventListener('keyup', e=>keys[e.code]=false);
+
+function animate(){
+    requestAnimationFrame(animate);
+
+    // Movimiento jugador
+    let dir = new THREE.Vector3();
+    if(keys['KeyW']) dir.z -= speed;
+    if(keys['KeyS']) dir.z += speed;
+    if(keys['KeyA']) dir.x -= speed;
+    if(keys['KeyD']) dir.x += speed;
+    controls.moveRight(dir.x);
+    controls.moveForward(dir.z);
+
+    player.position.copy(controls.getObject().position);
+
+    // Recoger suministros
+    supplies.forEach((sup,i)=>{
+        if(sup.position.distanceTo(player.position)<1){
+            scene.remove(sup);
+            supplies.splice(i,1);
+            collected++;
+            document.getElementById('hud').innerText = `Suministros: ${collected} | Vida: ${health}`;
+        }
+    });
+
+    // Mover enemigos hacia jugador
+    enemies.forEach(ene=>{
+        const dirToPlayer = player.position.clone().sub(ene.position).normalize().multiplyScalar(0.02);
+        ene.position.add(dirToPlayer);
+        // Si colisiona
+        if(ene.position.distanceTo(player.position)<1){
+            health -= 0.2;
+            document.getElementById('hud').innerText = `Suministros: ${collected} | Vida: ${Math.floor(health)}`;
+        }
+    });
+
+    renderer.render(scene, camera);
+}
+</script>
+</body>
+</html>
